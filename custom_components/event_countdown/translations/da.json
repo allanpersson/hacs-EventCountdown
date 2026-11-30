@@ -1,0 +1,129 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Opsæt Event Countdown",
+        "description": "Event Countdown opretter én sensor pr. begivenhed: fødselsdage, bryllupsdage og enkeltstående begivenheder. Vælg **Send** for at oprette den globale indstilling, og brug derefter **Tilføj integration → Event Countdown** igen for at tilføje din første begivenhed."
+      },
+      "event": {
+        "title": "Tilføj begivenhed",
+        "description": "Tilføj en begivenhed. Sensoren skifter til true, når begivenheden er inden for tærsklen, så du kan skjule den på et dashboard indtil da.",
+        "data": {
+          "name": "Navn",
+          "day": "Dag",
+          "month": "Måned",
+          "year": "År (valgfrit)",
+          "type": "Type",
+          "soon": "Vis som kommende inden for (dage)",
+          "picture": "Billedsti (valgfrit)",
+          "recurring": "Gentages hvert år",
+          "delete_after_occurrence": "Slet efter den har været",
+          "disabled": "Deaktiveret"
+        },
+        "data_description": {
+          "name": "Brug et navn der læser godt, fx \"Mors fødselsdag\" eller \"Sommerferie\".",
+          "day": "Dag i måneden (1–31).",
+          "month": "Måned på året.",
+          "year": "Fødselsår eller bryllupsår, som bruges til at beregne alder eller antal år. Lad feltet stå tomt, hvis det ikke er relevant.",
+          "type": "Fødselsdage og bryllupsdage gentages hvert år som standard. Begivenheder er enkeltstående som standard.",
+          "soon": "Sensoren skifter til true, når begivenheden er så mange dage væk eller tættere på. Brug 0 for kun at vise den på selve dagen.",
+          "picture": "Valgfri lokal billedsti, fx /local/billeder/mor.jpg. Filen skal ligge i Home Assistants www-mappe.",
+          "recurring": "Til = gentages hvert år. Fra = springes over, når datoen er passeret.",
+          "delete_after_occurrence": "Gælder kun, når \"Gentages hvert år\" er slået fra. Begivenheden og dens konfiguration fjernes, efter datoen er passeret.",
+          "disabled": "Til = begivenheden ignoreres, og sensoren viser false, indtil du aktiverer den igen."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Indtast et navn til begivenheden.",
+      "invalid_date": "Datoen findes ikke. Kontrollér dag og måned.",
+      "invalid_year": "Indtast et år mellem 1900 og 2100.",
+      "year_in_future": "Et fødsels- eller bryllupsår kan ikke ligge i fremtiden.",
+      "invalid_soon": "Tærsklen skal være mellem 0 og 365 dage."
+    },
+    "abort": {
+      "already_configured": "Event Countdown er allerede opsat."
+    }
+  },
+  "options": {
+    "step": {
+      "global": {
+        "title": "Indstillinger for Event Countdown",
+        "description": "Vælg sproget til den læsbare full_name-tekst. Sensornavne og datoer påvirkes ikke.",
+        "data": {
+          "language": "Sprog"
+        },
+        "data_description": {
+          "language": "Automatisk følger sproget i Home Assistant. Teksten findes på engelsk og dansk; andre sprog falder tilbage til engelsk."
+        }
+      },
+      "event": {
+        "title": "Rediger begivenhed",
+        "description": "Opdatér begivenheden. Sensoren beholder sit entity-id.",
+        "data": {
+          "name": "Navn",
+          "day": "Dag",
+          "month": "Måned",
+          "year": "År (valgfrit)",
+          "type": "Type",
+          "soon": "Vis som kommende inden for (dage)",
+          "picture": "Billedsti (valgfrit)",
+          "recurring": "Gentages hvert år",
+          "delete_after_occurrence": "Slet efter den har været",
+          "disabled": "Deaktiveret"
+        },
+        "data_description": {
+          "name": "Brug et navn der læser godt, fx \"Mors fødselsdag\" eller \"Sommerferie\".",
+          "day": "Dag i måneden (1–31).",
+          "month": "Måned på året.",
+          "year": "Fødselsår eller bryllupsår, som bruges til at beregne alder eller antal år. Lad feltet stå tomt, hvis det ikke er relevant.",
+          "type": "Fødselsdage og bryllupsdage gentages hvert år som standard. Begivenheder er enkeltstående som standard.",
+          "soon": "Sensoren skifter til true, når begivenheden er så mange dage væk eller tættere på. Brug 0 for kun at vise den på selve dagen.",
+          "picture": "Valgfri lokal billedsti, fx /local/billeder/mor.jpg. Filen skal ligge i Home Assistants www-mappe.",
+          "recurring": "Til = gentages hvert år. Fra = springes over, når datoen er passeret.",
+          "delete_after_occurrence": "Gælder kun, når \"Gentages hvert år\" er slået fra. Begivenheden og dens konfiguration fjernes, efter datoen er passeret.",
+          "disabled": "Til = begivenheden ignoreres, og sensoren viser false, indtil du aktiverer den igen."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Indtast et navn til begivenheden.",
+      "invalid_date": "Datoen findes ikke. Kontrollér dag og måned.",
+      "invalid_year": "Indtast et år mellem 1900 og 2100.",
+      "year_in_future": "Et fødsels- eller bryllupsår kan ikke ligge i fremtiden.",
+      "invalid_soon": "Tærsklen skal være mellem 0 og 365 dage."
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Automatisk (følg Home Assistants sprog)",
+        "en": "Engelsk",
+        "da": "Dansk"
+      }
+    },
+    "event_type": {
+      "options": {
+        "birthday": "Fødselsdag 🎂",
+        "anniversary": "Bryllupsdag 💍",
+        "event": "Begivenhed 📅"
+      }
+    },
+    "month": {
+      "options": {
+        "1": "Januar",
+        "2": "Februar",
+        "3": "Marts",
+        "4": "April",
+        "5": "Maj",
+        "6": "Juni",
+        "7": "Juli",
+        "8": "August",
+        "9": "September",
+        "10": "Oktober",
+        "11": "November",
+        "12": "December"
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation and troubleshooting
+    url: https://github.com/allanpersson/hacs-EventCountdown#troubleshooting
+    about: Installation, dashboard examples, attributes, and common problems.
+  - name: Marketplace and HACS status
+    url: https://github.com/allanpersson/hacs-EventCountdown/blob/main/docs/marketplace.md
+    about: How to install before the default-catalog listing, and the submission checklist.

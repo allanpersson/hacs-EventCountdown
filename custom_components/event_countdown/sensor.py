@@ -1,35 +1,59 @@
-"""Sensors showing each configured Event Countdown event."""
+"""Sensor platform for Event Countdown."""
+
 from __future__ import annotations
 
 import logging
-import re
-from datetime import date, timedelta
+from datetime import timedelta
+from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import (
+    async_track_time_change,
+    async_track_time_interval,
+)
+from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_DELETE_AFTER_OCCURRENCE,
+    CONF_EVENT,
     CONF_LANGUAGE,
+    CONF_SOON,
+    CONF_TYPE,
     DEFAULT_LANGUAGE,
+    DOCUMENTATION_URL,
     DOMAIN,
     ENTRY_TYPE,
     ENTRY_TYPE_EVENT,
     EVENT_TYPE_ANNIVERSARY,
     EVENT_TYPE_BIRTHDAY,
     EVENT_TYPE_EVENT,
+    NAME,
     SIGNAL_EVENTS_CHANGED,
+    UPDATE_INTERVAL_HOURS,
 )
 from .lang import get_language
+from .logic import (
+    EventResult,
+    compute_event,
+    normalize_event_type,
+    normalize_soon_threshold,
+    should_delete_after_occurrence,
+)
 
 _LOGGER = logging.getLogger(__name__)
-_UPDATE_INTERVAL = timedelta(hours=1)
+_UPDATE_INTERVAL = timedelta(hours=UPDATE_INTERVAL_HOURS)
+
+_TYPE_ICONS = {
+    EVENT_TYPE_BIRTHDAY: "mdi:cake-variant",
+    EVENT_TYPE_ANNIVERSARY: "mdi:ring",
+    EVENT_TYPE_EVENT: "mdi:calendar-star",
+}
+_DEFAULT_ICON = "mdi:calendar-clock"
 
 
 async def async_setup_entry(
@@ -43,7 +67,7 @@ async def async_setup_entry(
     )
     if language_code == "auto":
         language_code = hass.config.language
-    lang = get_language(language_code)
+    language = get_language(language_code)
     sensors: dict[str, EventCountdownSensor] = {}
 
     @callback
@@ -55,52 +79,94 @@ async def async_setup_entry(
         }
 
         stale_entry_ids = set(sensors) - set(current_entries)
+        for entry_id, event_entry in current_entries.items():
+            if entry_id in sensors and event_entry.state in (
+                ConfigEntryState.NOT_LOADED,
+                ConfigEntryState.UNLOAD_IN_PROGRESS,
+            ):
+                stale_entry_ids.add(entry_id)
         for entry_id in stale_entry_ids:
             sensor = sensors.pop(entry_id)
-            hass.async_create_task(sensor.async_remove(force_remove=True))
+            hass.async_create_task(
+                sensor.async_remove(force_remove=True),
+                f"{DOMAIN}_remove_sensor",
+            )
             _remove_entity_from_registry(hass, sensor.unique_id)
+
+        _remove_orphaned_entities(hass, entry, set(current_entries))
 
         new_sensors: list[EventCountdownSensor] = []
         for event_entry in current_entries.values():
-            if event_entry.entry_id in sensors:
-                sensors[event_entry.entry_id].set_event_entry(event_entry)
+            sensor = sensors.get(event_entry.entry_id)
+            if sensor is not None:
+                sensor.set_event_entry(event_entry)
+                sensor.async_schedule_update_ha_state(force_refresh=True)
                 continue
-            sensor = EventCountdownSensor(entry, event_entry, lang)
+            sensor = EventCountdownSensor(entry, event_entry, language)
             sensors[event_entry.entry_id] = sensor
             new_sensors.append(sensor)
 
         if new_sensors:
             async_add_entities(new_sensors, update_before_add=True)
 
-        new_entry_ids = {new_sensor.event_entry_id for new_sensor in new_sensors}
-        for entry_id, sensor in sensors.items():
-            if entry_id not in new_entry_ids:
-                sensor.async_schedule_update_ha_state(force_refresh=True)
-
-    @callback
-    def _refresh(now=None) -> None:
-        hass.async_create_task(_remove_expired_events(hass))
+    async def _async_refresh(now=None) -> None:
+        """Remove expired events, then sync the sensors."""
+        await _remove_expired_events(hass)
         _sync_entities()
 
     _remove_legacy_slot_entities(hass, entry)
-    _sync_entities()
+    await _async_refresh()
+
     entry.async_on_unload(
-        async_dispatcher_connect(hass, SIGNAL_EVENTS_CHANGED, _refresh)
+        async_dispatcher_connect(hass, SIGNAL_EVENTS_CHANGED, _async_refresh)
     )
-    entry.async_on_unload(async_track_time_interval(hass, _refresh, _UPDATE_INTERVAL))
+    entry.async_on_unload(async_track_time_interval(hass, _async_refresh, _UPDATE_INTERVAL))
+    entry.async_on_unload(
+        async_track_time_change(hass, _async_refresh, hour=0, minute=0, second=5)
+    )
+
+
+def _event_from_entry(entry: ConfigEntry) -> dict[str, Any]:
+    """Return the latest event data for a config entry."""
+    event = entry.data.get(CONF_EVENT)
+    if not isinstance(event, dict):
+        event = {}
+    return {**event, **entry.options}
 
 
 def _remove_legacy_slot_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove old fixed slot entities created by previous versions."""
     ent_reg = er.async_get(hass)
-    legacy_pattern = re.compile(rf"^{re.escape(entry.entry_id)}_event\d+$")
+    legacy_prefix = f"{entry.entry_id}_event"
     for entity_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
-        if entity_entry.unique_id and legacy_pattern.match(entity_entry.unique_id):
+        unique_id = entity_entry.unique_id or ""
+        if not unique_id.startswith(legacy_prefix):
+            continue
+        suffix = unique_id[len(legacy_prefix) :]
+        if suffix.isdigit():
+            ent_reg.async_remove(entity_entry.entity_id)
+
+
+def _remove_orphaned_entities(
+    hass: HomeAssistant,
+    global_entry: ConfigEntry,
+    event_entry_ids: set[str],
+) -> None:
+    """Remove registry entries whose event config entry no longer exists."""
+    ent_reg = er.async_get(hass)
+    prefix = f"{global_entry.entry_id}_event_"
+    for entity_entry in list(
+        er.async_entries_for_config_entry(ent_reg, global_entry.entry_id)
+    ):
+        unique_id = entity_entry.unique_id or ""
+        if not unique_id.startswith(prefix):
+            continue
+        if unique_id[len(prefix) :] not in event_entry_ids:
             ent_reg.async_remove(entity_entry.entity_id)
 
 
 def _remove_entity_from_registry(hass: HomeAssistant, unique_id: str | None) -> None:
-    """Remove an event entity registry entry after its event config entry disappears."""
+    """Remove an event entity registry entry after its config entry disappears."""
     if unique_id is None:
         return
     ent_reg = er.async_get(hass)
@@ -109,139 +175,50 @@ def _remove_entity_from_registry(hass: HomeAssistant, unique_id: str | None) -> 
         ent_reg.async_remove(entity_id)
 
 
-def _event_from_entry(entry: ConfigEntry) -> dict:
-    """Return the latest event data for a config entry."""
-    return {**entry.data.get("event", {}), **entry.options}
-
-
 async def _remove_expired_events(hass: HomeAssistant) -> None:
-    """Remove event entries that occurred and are flagged for deletion afterwards."""
-    today = date.today()
+    """Remove one-time event entries flagged for deletion after they occur."""
+    today = dt_util.now().date()
 
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.data.get(ENTRY_TYPE) != ENTRY_TYPE_EVENT:
             continue
 
         event = _event_from_entry(entry)
-        if not event.get(CONF_DELETE_AFTER_OCCURRENCE):
+        if not should_delete_after_occurrence(event, today):
             continue
 
-        day = event.get("day")
-        month = event.get("month")
-        if not day or not month:
-            continue
-
-        try:
-            target = date(today.year, month, day)
-        except ValueError:
-            continue
-
-        if target < today:
-            _LOGGER.info(
-                "Event Manager: removing '%s' (occurred on %s)",
-                event.get("name"),
-                target,
-            )
-            await hass.config_entries.async_remove(entry.entry_id)
-
-
-def _compute_event(event: dict, lang: dict[str, str]) -> dict | None:
-    """Compute display data for a single event without mixing it with other events."""
-    try:
-        if event.get("disabled"):
-            return None
-
-        today = date.today()
-        name = event.get("name")
-        day = event.get("day")
-        month = event.get("month")
-        year = event.get("year")
-        if not name or not day or not month:
-            return None
-
-        event_type = (event.get("type") or EVENT_TYPE_BIRTHDAY).lower()
-        recurring = event.get("recurring")
-        if recurring is None:
-            recurring = event_type != EVENT_TYPE_EVENT
-
-        try:
-            target = date(today.year, month, day)
-        except ValueError:
-            _LOGGER.warning("Event Countdown: invalid date for '%s'", name)
-            return None
-
-        if target < today:
-            if not recurring:
-                return None
-            target = date(today.year + 1, month, day)
-
-        days_remaining = (target - today).days
-        age = (target.year - year) if isinstance(year, int) else None
-        soon_threshold = (
-            event.get("soon") if isinstance(event.get("soon"), int) else 30
+        _LOGGER.info(
+            "Event Countdown: removing '%s' because it has occurred",
+            event.get("name"),
         )
-        is_soon = days_remaining <= soon_threshold
-
-        if days_remaining == 0:
-            day_text = lang["today"]
-        elif days_remaining == 1:
-            day_text = lang["tomorrow"]
-        else:
-            day_text = lang["in_days"].format(days=days_remaining)
-
-        if event_type == EVENT_TYPE_BIRTHDAY:
-            base = re.sub(lang["strip_word"], "", name, flags=re.IGNORECASE).strip()
-            full_name = (
-                lang["birthday_with_age"].format(base=base, age=age, day_text=day_text)
-                if age is not None
-                else lang["birthday_no_age"].format(base=base, day_text=day_text)
-            )
-        elif event_type == EVENT_TYPE_ANNIVERSARY:
-            full_name = (
-                lang["anniversary_with_age"].format(
-                    age=age, name=name.lower(), day_text=day_text
-                )
-                if age is not None
-                else lang["anniversary_no_age"].format(name=name, day_text=day_text)
-            )
-        else:
-            full_name = lang["event"].format(name=name, day_text=day_text)
-
-        return {
-            "name": name,
-            "full_name": full_name,
-            "type": event_type,
-            "age": age,
-            "days_remaining": days_remaining,
-            "soon": is_soon,
-            "soon_threshold": soon_threshold,
-            "picture": event.get("picture"),
-            "event_date": (
-                f"{year}-{month:02d}-{day:02d}"
-                if isinstance(year, int)
-                else f"{today.year}-{month:02d}-{day:02d}"
-            ),
-        }
-    except Exception:
-        _LOGGER.exception("Event Countdown: error processing event %s", event)
-        return None
+        await hass.config_entries.async_remove(entry.entry_id)
 
 
 class EventCountdownSensor(SensorEntity):
     """A sensor bound to exactly one event config entry."""
 
-    _attr_icon = "mdi:calendar-clock"
+    _attr_icon = _DEFAULT_ICON
     _attr_should_poll = False
 
     def __init__(
-        self, global_entry: ConfigEntry, event_entry: ConfigEntry, lang: dict[str, str]
+        self,
+        global_entry: ConfigEntry,
+        event_entry: ConfigEntry,
+        language: dict[str, str],
     ) -> None:
-        self._global_entry = global_entry
         self._event_entry = event_entry
-        self._lang = lang
+        self._language = language
         self._attr_unique_id = f"{global_entry.entry_id}_event_{event_entry.entry_id}"
         self._attr_name = event_entry.title
-        self._data: dict | None = None
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, global_entry.entry_id)},
+            name=NAME,
+            manufacturer="Allan Persson",
+            model=NAME,
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url=DOCUMENTATION_URL,
+        )
+        self._result: EventResult | None = None
 
     @property
     def event_entry_id(self) -> str:
@@ -254,38 +231,44 @@ class EventCountdownSensor(SensorEntity):
         self._attr_name = event_entry.title
 
     @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._global_entry.entry_id)},
-            name="Event Countdown",
-            manufacturer="CagosDk",
-            entry_type=DeviceEntryType.SERVICE,
-        )
-
-    @property
     def native_value(self) -> str:
-        """Whether this event should be displayed as upcoming ("soon")."""
-        return "true" if self._data and self._data["soon"] else "false"
+        """Whether this event should be displayed as upcoming ('soon')."""
+        return "true" if self._result and self._result.soon else "false"
 
     @property
     def entity_picture(self) -> str | None:
-        return self._data["picture"] if self._data else None
+        """Return the configured event picture, if any."""
+        return self._result.picture if self._result else None
 
     @property
-    def extra_state_attributes(self):
-        if not self._data:
-            return {"full_name": self._lang["no_event"], "soon": False}
-        return {
-            "name": self._data["name"],
-            "full_name": self._data["full_name"],
-            "type": self._data["type"],
-            "age": self._data["age"],
-            "days_remaining": self._data["days_remaining"],
-            "soon": self._data["soon"],
-            "soon_threshold": self._data["soon_threshold"],
-            "entity_picture": self._data["picture"],
-            "event_date": self._data["event_date"],
-        }
+    def icon(self) -> str:
+        """Return an icon based on the event type."""
+        if self._result is not None:
+            return _TYPE_ICONS.get(self._result.type, _DEFAULT_ICON)
+        return _DEFAULT_ICON
 
-    def update(self) -> None:
-        self._data = _compute_event(_event_from_entry(self._event_entry), self._lang)
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the event attributes."""
+        if self._result is None:
+            event = _event_from_entry(self._event_entry)
+            return {
+                "name": self._event_entry.title,
+                "full_name": self._language["no_event"],
+                "type": normalize_event_type(event.get(CONF_TYPE)),
+                "age": None,
+                "days_remaining": None,
+                "soon": False,
+                "soon_threshold": normalize_soon_threshold(event.get(CONF_SOON)),
+                "event_date": None,
+                "original_date": None,
+            }
+        return self._result.as_attributes()
+
+    async def async_update(self) -> None:
+        """Recompute the event for today."""
+        self._result = compute_event(
+            _event_from_entry(self._event_entry),
+            self._language,
+            dt_util.now().date(),
+        )

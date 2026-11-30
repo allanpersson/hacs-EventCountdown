@@ -1,64 +1,128 @@
 {
   "config": {
     "step": {
+      "user": {
+        "title": "Set up Event Countdown",
+        "description": "Event Countdown creates one sensor per event: birthdays, anniversaries, and one-time events. Select **Submit** to create the global settings entry, then use **Add integration → Event Countdown** again to add your first event."
+      },
       "event": {
         "title": "Add event",
+        "description": "Add an event. The sensor becomes true when the event is within the \"soon\" threshold, so you can hide it on a dashboard until then.",
         "data": {
           "name": "Name",
           "day": "Day",
           "month": "Month",
-          "year": "Year",
+          "year": "Year (optional)",
           "type": "Type",
-          "soon": "\"Soon\" threshold (days)",
-          "picture": "Picture path",
+          "soon": "Show as upcoming within (days)",
+          "picture": "Picture path (optional)",
           "recurring": "Repeats every year",
-          "delete_after_occurrence": "Delete after the event has passed",
+          "delete_after_occurrence": "Delete after it has passed",
           "disabled": "Disabled"
         },
         "data_description": {
-          "year": "Birth year / wedding year — used to calculate age. Leave empty if not relevant.",
-          "soon": "The event is marked as upcoming when this many days remain.",
-          "picture": "Optional. Local image path, e.g. /local/pic/name.jpg",
-          "recurring": "On = repeats every year (birthdays, anniversaries). Off = skipped once the date has passed.",
-          "delete_after_occurrence": "On = this event (and its configuration) is removed automatically the day after it occurs.",
-          "disabled": "On = this event is ignored until re-enabled."
+          "name": "Use a name that reads well, for example \"Mom's birthday\" or \"Summer holiday\".",
+          "day": "Day of the month (1–31).",
+          "month": "Month of the year.",
+          "year": "Birth year or wedding year, used to calculate age or number of years. Leave empty if not relevant.",
+          "type": "Birthday and anniversary repeat every year by default. Events are one-time by default.",
+          "soon": "The sensor state becomes true when the event is this many days away or closer. Use 0 to show it only on the day itself.",
+          "picture": "Optional local image path, for example /local/pictures/mom.jpg. The file must be in Home Assistant's www folder.",
+          "recurring": "On = repeats every year. Off = skipped once the date has passed.",
+          "delete_after_occurrence": "Only applies when \"Repeats every year\" is off. The event and its configuration entry are removed after the date has passed.",
+          "disabled": "On = the event is ignored and its sensor shows false until you enable it again."
         }
       }
+    },
+    "error": {
+      "name_required": "Enter a name for the event.",
+      "invalid_date": "That date does not exist. Check the day and month.",
+      "invalid_year": "Enter a year between 1900 and 2100.",
+      "year_in_future": "A birth or wedding year cannot be in the future.",
+      "invalid_soon": "The threshold must be between 0 and 365 days."
+    },
+    "abort": {
+      "already_configured": "Event Countdown is already set up."
     }
   },
   "options": {
     "step": {
       "global": {
-        "title": "Global configuration",
+        "title": "Event Countdown settings",
+        "description": "Choose the language used for the human-readable full_name text. Sensor names and dates are not affected.",
         "data": {
           "language": "Language"
         },
         "data_description": {
-          "language": "Language used for the sensor text (full_name). \"Automatic\" uses the language configured in Home Assistant."
+          "language": "Automatic follows the language configured in Home Assistant. Text is available in English and Danish; other languages fall back to English."
         }
       },
       "event": {
         "title": "Edit event",
+        "description": "Update this event. The sensor keeps its entity ID.",
         "data": {
           "name": "Name",
           "day": "Day",
           "month": "Month",
-          "year": "Year",
+          "year": "Year (optional)",
           "type": "Type",
-          "soon": "\"Soon\" threshold (days)",
-          "picture": "Picture path",
+          "soon": "Show as upcoming within (days)",
+          "picture": "Picture path (optional)",
           "recurring": "Repeats every year",
-          "delete_after_occurrence": "Delete after the event has passed",
+          "delete_after_occurrence": "Delete after it has passed",
           "disabled": "Disabled"
         },
         "data_description": {
-          "year": "Birth year / wedding year — used to calculate age. Leave empty if not relevant.",
-          "soon": "The event is marked as upcoming when this many days remain.",
-          "picture": "Optional. Local image path, e.g. /local/pic/name.jpg",
-          "recurring": "On = repeats every year (birthdays, anniversaries). Off = skipped once the date has passed.",
-          "delete_after_occurrence": "On = this event (and its configuration) is removed automatically the day after it occurs.",
-          "disabled": "On = this event is ignored until re-enabled."
+          "name": "Use a name that reads well, for example \"Mom's birthday\" or \"Summer holiday\".",
+          "day": "Day of the month (1–31).",
+          "month": "Month of the year.",
+          "year": "Birth year or wedding year, used to calculate age or number of years. Leave empty if not relevant.",
+          "type": "Birthday and anniversary repeat every year by default. Events are one-time by default.",
+          "soon": "The sensor state becomes true when the event is this many days away or closer. Use 0 to show it only on the day itself.",
+          "picture": "Optional local image path, for example /local/pictures/mom.jpg. The file must be in Home Assistant's www folder.",
+          "recurring": "On = repeats every year. Off = skipped once the date has passed.",
+          "delete_after_occurrence": "Only applies when \"Repeats every year\" is off. The event and its configuration entry are removed after the date has passed.",
+          "disabled": "On = the event is ignored and its sensor shows false until you enable it again."
         }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name for the event.",
+      "invalid_date": "That date does not exist. Check the day and month.",
+      "invalid_year": "Enter a year between 1900 and 2100.",
+      "year_in_future": "A birth or wedding year cannot be in the future.",
+      "invalid_soon": "The threshold must be between 0 and 365 days."
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "auto": "Automatic (follow Home Assistant's language)",
+        "en": "English",
+        "da": "Dansk"
+      }
+    },
+    "event_type": {
+      "options": {
+        "birthday": "Birthday 🎂",
+        "anniversary": "Anniversary 💍",
+        "event": "Event 📅"
+      }
+    },
+    "month": {
+      "options": {
+        "1": "January",
+        "2": "February",
+        "3": "March",
+        "4": "April",
+        "5": "May",
+        "6": "June",
+        "7": "July",
+        "8": "August",
+        "9": "September",
+        "10": "October",
+        "11": "November",
+        "12": "December"
       }
     }
   }

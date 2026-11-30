@@ -1,4 +1,7 @@
 {
-  "name": "Event Manager",
-  "render_readme": true
+  "name": "Event Countdown",
+  "homeassistant": "2024.12.0",
+  "render_readme": true,
+  "zip_release": true,
+  "filename": "event_countdown.zip"
 }

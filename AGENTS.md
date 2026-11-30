@@ -1,10 +1,30 @@
 # Repository instructions
 
-- This integration is branded as **Event Manager**.
+- This integration is branded as **Event Countdown**.
 - Maintainer / app developer: `@allanpersson`.
 - Preserve credit for the original developer `@CagosDk` in user-facing documentation.
-- Versioning uses Semantic Versioning plus monotonically increasing build metadata: `MAJOR.MINOR.PATCH+build.N`.
-- Every future code, documentation, packaging, or metadata change must increment:
-  - `build.json` → `build` and `full_version`
-  - `custom_components/event_countdown/manifest.json` → `version`
-- Keep the build number sequential; do not reuse or decrement build numbers.
+- The config-entry domain is **frozen** as `event_countdown`. Do not rename it; existing installations, entity IDs, and stored entries depend on it.
+- Versioning uses Semantic Versioning plus monotonically increasing build metadata:
+  - Public version: `MAJOR.MINOR.PATCH` in `custom_components/event_countdown/manifest.json` and `build.json`.
+  - Build metadata: `build` and `full_version` (`MAJOR.MINOR.PATCH+build.N`) in `build.json`.
+  - Every code, documentation, packaging, or metadata change increments `build.json` → `build` and `full_version`.
+  - Bump the public version for a release with new behaviour.
+  - Keep the build number sequential; do not reuse or decrement it.
+  - Run `python tools/check_versions.py` after version changes.
+- Keep `hacs.json` and the manifest consistent:
+  - `hacs.json` `name` must match the manifest `name`.
+  - `hacs.json` `filename` must match the release asset (`event_countdown.zip`).
+  - The release zip must contain `manifest.json` at its root and no `custom_components/` prefix.
+- Keep Marketplace/HACS requirements green:
+  - HACS Action and hassfest CI jobs.
+  - Brand icon in `custom_components/event_countdown/brand/`.
+  - A full GitHub release for every public version.
+  - The release zip must pass `python tools/check_zip.py event_countdown.zip`.
+- Use `docs/release-checklist.md` after a release and `docs/hacs-default-pr.md` for the `hacs/default` PR.
+- Keep the English and Danish text in sync (`strings.json`, `translations/en.json`, `translations/da.json`).
+- Run before committing:
+  - `ruff check .`
+  - `python -m pytest`
+  - `python tools/check_versions.py`
+  - `python -m compileall -q custom_components tools tests`
+- Never commit personal event data, pictures, tokens, secrets, or logs containing personal information.
