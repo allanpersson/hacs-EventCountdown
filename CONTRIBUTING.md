@@ -55,7 +55,7 @@ also tracks a monotonically increasing build number and `full_version`
 1. Update `CHANGELOG.md` with a section for the release, for example:
 
    ```markdown
-   ## 1.1.0 — 2026-11-30 (build 23)
+   ## 1.1.0 — 2026-11-30 (build 24)
    ```
 
    The release workflow extracts this section for the GitHub release notes.

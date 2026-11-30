@@ -23,7 +23,7 @@ See [marketplace.md](marketplace.md) for the full checklist.
 
 ```bash
 git add .
-git commit -m "Modernize Event Countdown for Marketplace (1.1.0+build.23)"
+git commit -m "Modernize Event Countdown for Marketplace (1.1.0+build.24)"
 git push
 ```
 

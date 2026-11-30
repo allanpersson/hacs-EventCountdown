@@ -1,6 +1,10 @@
 {
   "domain": "event_countdown",
   "name": "Event Countdown",
+  "categories": [
+    "helpers",
+    "productivity_information.calendars_todos"
+  ],
   "codeowners": [
     "@allanpersson"
   ],

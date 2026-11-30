@@ -74,6 +74,11 @@ def main() -> int:
         )
     if manifest.get("config_flow") is not True:
         errors.append("manifest.json: 'config_flow' must be true")
+    categories = manifest.get("categories")
+    if not isinstance(categories, list) or not 1 <= len(categories) <= 3:
+        errors.append(
+            "manifest.json: 'categories' must contain 1 to 3 integration categories"
+        )
     if not ICON_FILE.is_file():
         errors.append("brand/icon.png is missing")
     if hacs.get("name") != manifest.get("name"):

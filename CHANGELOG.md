@@ -2,11 +2,12 @@
 
 All notable changes to this project are documented here.
 
-## 1.1.0 — 2026-11-30 (build 23)
+## 1.1.0 — 2026-11-30 (build 24)
 
 ### Added
 
 - Brand icon (`brand/icon.png` and `brand/icon@2x.png`) for Marketplace and HACS.
+- Marketplace integration categories (`helpers`, `productivity_information.calendars_todos`).
 - English and Danish translations for the config flow, options flow, and selector labels.
 - Type-based icons: `mdi:cake-variant`, `mdi:ring`, and `mdi:calendar-star`.
 - `original_date` sensor attribute for the configured birth, wedding, or event date.
